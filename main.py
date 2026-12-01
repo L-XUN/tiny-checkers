@@ -1,211 +1,134 @@
-import os
-from json import dumps,loads
-from urllib.request import Request,urlopen
-U=os.environ["MAKEFUN_ENV_URL"].rstrip("/")
-NT=24000000
-N=[]
-MI=[[-1]*32 for _ in range(32)]
+import json,os,urllib.request as R
+F='abcdefgh';DS=((-1,-1),(-1,1),(1,-1),(1,1))
+def S(j):return F[j%4*2+j//4%2]+str(j//4+1)
+N=[];MI=[[-1]*32 for _ in range(32)]
 for j in range(32):
-    r=j//4
-    f=(j%4)*2+r%2
-    N.append([4*(r+a)+(f+b-(r+a)%2)//2 if 0<=r+a<8 and 0<=f+b<8 else -1 for a,b in((-1,-1),(-1,1),(1,-1),(1,1))])
+ r=j//4;f=j%4*2+r%2
+ N.append([-1 if not(0<=r+a<8 and 0<=f+c<8)else 4*(r+a)+(f+c-(r+a)%2)//2 for a,c in DS])
 for j in range(32):
-    for d in range(4):
-        m=N[j][d]
-        if m>=0:
-            t=N[m][d]
-            if t>=0:
-                MI[j][t]=m
-def jp(bd,a,t,sd,k,p,out):
-    b=list(bd)
-    b[a]="."
-    b[MI[a][t]]="."
-    b[t]=bd[a]
-    if k:
-        ds=(0,1,2,3)
-    else:
-        if t//4==(7 if sd=="b" else 0):
-            b[t]="B" if sd=="b" else "W"
-            out.append(p)
-            return
-        ds=(2,3) if sd=="b" else (0,1)
-    g=0
-    for d in ds:
-        m=N[t][d]
-        if m>=0 and b[m]!="." and b[m].lower()!=sd:
-            u=N[m][d]
-            if u>=0 and b[u]==".":
-                g=1
-                jp(b,t,u,sd,k,p+[u],out)
-    if not g:
-        out.append(p)
-def gen(bd,sd):
-    st=[]
-    cp=[]
-    for j in range(32):
-        c=bd[j]
-        if c=="." or c.lower()!=sd:
-            continue
-        k=c<"a"
-        ds=(0,1,2,3) if k else ((2,3) if sd=="b" else (0,1))
-        for d in ds:
-            m=N[j][d]
-            if m<0:
-                continue
-            if bd[m]==".":
-                st.append([j,m])
-            elif bd[m].lower()!=sd:
-                t=N[m][d]
-                if t>=0 and bd[t]==".":
-                    jp(bd,j,t,sd,k,[j,t],cp)
-    return cp or st
-def ap(bd,m):
-    b=list(bd)
-    b[m[0]]="."
-    for x,y in zip(m,m[1:]):
-        q=MI[x][y]
-        if q>=0:
-            b[q]="."
-    e=m[-1]
-    b[e]=bd[m[0]]
-    if bd[m[0]]=="b" and e//4==7:
-        b[e]="B"
-    if bd[m[0]]=="w" and e//4==0:
-        b[e]="W"
-    return b
-def ev(bd,sd,q):
-    s=0
-    for j in range(32):
-        c=bd[j]
-        if c==".":
-            continue
-        r=j//4
-        if c=="b" or c=="w":
-            p=r if c=="b" else 7-r
-            v=100+3*p+(12 if p==0 else 0)
-            for d in ((2,3) if c=="b" else (0,1)):
-                m=N[j][d]
-                if m>=0 and bd[m]==".":
-                    v+=3
-            s+=v if c=="b" else -v
-        else:
-            n=0
-            for m in N[j]:
-                if m>=0 and bd[m]==".":
-                    n+=1
-            v=170+3*n
-            s+=v if c=="B" else -v
-    if q>12:
-        s=s*(40-q)//28
-    return s if sd=="b" else -s
-tt={}
-KL=[None,None]
-nodes=0
-LIM=0
-def A(bd,sd,q,ply,d,al,be):
-    global nodes
-    nodes+=1
-    if nodes>LIM:
-        raise StopIteration
-    if q>=40 or ply>=400:
-        return 0
-    k=(tuple(bd),sd)
-    e=tt.get(k)
-    m0=None
-    if e:
-        if e[0]>=d:
-            if e[2]==0:
-                return e[1]
-            if e[2]==1:
-                if e[1]>al:
-                    al=e[1]
-            elif e[1]<be:
-                be=e[1]
-            if al>=be:
-                return e[1]
-        m0=e[3]
-    ms=gen(bd,sd)
-    if not ms:
-        return -9999+ply
-    cp=MI[ms[0][0]][ms[0][1]]>=0
-    if cp:
-        ms.sort(key=lambda m:-len(m))
-    else:
-        ms.sort(key=lambda m:0 if m==m0 else(1 if m in KL else 2))
-    cq=0 if cp else q+1
-    o="w" if sd=="b" else "b"
-    a0=al
-    b0=be
-    bs=-99999
-    bm=ms[0]
-    for i,m in enumerate(ms):
-        nb=ap(bd,m)
-        if i:
-            nd=d-1
-            if d>2 and not cp and i>2:
-                nd=d-2
-            s=-A(nb,o,cq,ply+1,nd,-al-1,-al)
-            if al<s<be:
-                s=-A(nb,o,cq,ply+1,d-1,-be,-al)
-        else:
-            s=-A(nb,o,cq,ply+1,d-1,-be,-al)
-        if s>bs:
-            bs=s
-            bm=m
-        if s>al:
-            al=s
-            if not cp and m not in KL:
-                KL.insert(0,m)
-                del KL[2:]
-        if al>=be:
-            break
-    tt[k]=(d,bs,0 if a0<bs<b0 else(1 if bs>=b0 else 2),bm)
-    if len(tt)>250000:
-        tt.clear()
-    return bs
-def go(bd,sd,q,ply,ms):
-    global nodes
-    nodes=0
-    out=ms[0]
-    k=(tuple(bd),sd)
-    for d in range(1,64):
-        try:
-            s=A(bd,sd,q,ply,d,-99999,99999)
-        except StopIteration:
-            break
-        e=tt.get(k)
-        if e:
-            out=e[3]
-        if s>9000 or s<-9000:
-            break
-    return out
-def post(p,b):
-    r=Request(U+p,dumps(b).encode(),{"Content-Type":"application/json"})
-    return loads(urlopen(r,timeout=30).read())
-def nm(j):
-    r=j//4
-    return chr(97+(j%4)*2+r%2)+str(r+1)
-used=0
+ for d in range(4):
+  m=N[j][d]
+  if m>=0 and N[m][d]>=0:MI[j][N[m][d]]=m
+def M(b,s):
+ o='wW' if s else 'bB';e='bB' if s else 'wW';fw=(0,1) if s else (2,3);out=[]
+ def J(bd,j,p):
+  ch=bd[j];hit=0
+  for d in((0,1,2,3) if ch in'BW' else fw):
+   m=N[j][d]
+   if m<0:continue
+   t=N[m][d]
+   if t<0 or bd[m] not in e or bd[t]!='.':continue
+   hit=1;c=bd[:];c[j]='.';c[m]='.';c[t]=ch
+   if (ch=='b' and t>27)or(ch=='w' and t<4):out.append(p+[t])
+   elif not J(c,t,p+[t]):out.append(p+[t])
+  return hit
+ for j in range(32):
+  if b[j] in o:J(b,j,[j])
+ if out:return out
+ for j in range(32):
+  if b[j] in o:
+   ch=b[j]
+   for d in((0,1,2,3) if ch in'BW' else fw):
+    m=N[j][d]
+    if m>=0 and b[m]=='.':out.append([j,m])
+ return out
+def mk(b,p):
+ c=b[:];ch=c[p[0]];c[p[0]]='.'
+ for i in range(len(p)-1):
+  m=MI[p[i]][p[i+1]]
+  if m>=0:c[m]='.'
+ x=p[-1];c[x]='B' if ch=='b' and x>27 else 'W' if ch=='w' and x<4 else ch
+ return c
+def EV(b,q):
+ s=0
+ for j in range(32):
+  ch=b[j]
+  if ch=='.':continue
+  g=1 if ch in'bB' else -1;r=j//4
+  if ch in'bw':
+   v=100+3*(r if g>0 else 7-r)
+   if (r==0)==(g>0):v+=12
+   for d in((2,3) if g>0 else(0,1)):
+    m=N[j][d]
+    if m>=0 and b[m]=='.':v+=3
+  else:v=170+3*sum(b[N[j][d]]=='.' for d in range(4) if N[j][d]>=0)
+  s+=g*v
+ return s*(40-q)//28 if q>12 else s
+class E(Exception):pass
+TT={};K=[[],[]];nodes=0;LIM=10**9
+def A(b,d,a,be,s,pl,q):
+ global nodes
+ nodes+=1
+ if nodes>LIM:raise E
+ if q>39 or pl>399:return 0
+ mv=M(b,s)
+ if not mv:return -9999+pl
+ cp=MI[mv[0][0]][mv[0][1]]>=0
+ if d<1 and not cp:return EV(b,q)*(1-2*s)
+ k=(tuple(b),s);o=TT.get(k);t=0
+ if o:
+  if o[0]>=d:
+   if o[2]==0 or o[2]>0 and o[1]>=be or o[2]<0 and o[1]<=a:return o[1]
+  t=o[3]
+ if cp:mv.sort(key=len,reverse=True)
+ else:
+  kl=K[s];mv.sort(key=lambda m:(m!=t,m not in kl))
+ al=a;bm=0;bs=-10**9
+ for i,m in enumerate(mv):
+  nb=mk(b,m);nq=0 if MI[m[0]][m[1]]>=0 else q+1
+  if i:
+   dd=d-1-(d>2 and not cp and i>2)
+   v=-A(nb,dd,-al-1,-al,1-s,pl+1,nq)
+   if v>al and dd<d-1:v=-A(nb,d-1,-be,-al,1-s,pl+1,nq)
+  else:v=-A(nb,d-1,-be,-al,1-s,pl+1,nq)
+  if v>bs:bs=v;bm=m
+  if v>al:al=v
+  if al>=be:break
+ fl=1 if bs>=be else(-1 if bs<=a else 0)
+ TT[k]=(d,bs,fl,bm)
+ if len(TT)>250000:TT.clear()
+ if fl>0 and not cp:
+  kl=K[s]
+  if bm in kl:kl.remove(bm)
+  kl.insert(0,bm);del kl[2:]
+ return bs
+def RT(b,s,d,q):
+ mv=M(b,s);cp=MI[mv[0][0]][mv[0][1]]>=0
+ if cp:mv.sort(key=len,reverse=True)
+ else:
+  kl=K[s];mv.sort(key=lambda m:m not in kl)
+ al=-10**9;bm=mv[0]
+ for i,m in enumerate(mv):
+  nb=mk(b,m);nq=0 if MI[m[0]][m[1]]>=0 else q+1
+  if not i:v=-A(nb,d-1,-10**9,10**9,1-s,1,nq)
+  else:
+   v=-A(nb,d-1,-al-1,-al,1-s,1,nq)
+   if v>al:v=-A(nb,d-1,-10**9,-al,1-s,1,nq)
+  if v>al or not i:al=v;bm=m
+ return bm
+def B(b,s,q,gi,pl,NT,u):
+ global LIM
+ mv=M(b,s)
+ if len(mv)<2:return mv[0]
+ lm=max(1200,min(45000,(NT-u)//max(8,24*(24-gi)+60-pl//2)))
+ LIM=nodes+2*lm;bm=mv[0]
+ for d in range(1,30):
+  try:bm=RT(b,s,d,q)
+  except E:break
+ return bm
+U=os.environ['MAKEFUN_ENV_URL']
+def Q(p,d):
+ r=R.Request(U+p,data=json.dumps(d).encode(),headers={'content-type':'application/json'})
+ with R.urlopen(r) as a:return json.load(a)
+u=0
 while 1:
-    a=post("/game",{})
-    if a.get("status")=="done":
-        break
-    while a.get("status")=="your_move":
-        p=a["position"].split()
-        bd=list(p[0])
-        sd=p[1]
-        q=int(p[2])
-        ply=a.get("plies",0)
-        ms=gen(bd,sd)
-        if len(ms)<2:
-            mv=ms[0]
-        else:
-            B=(NT-used)//max(6,22*(24-a.get("game",1))-ply//2)
-            LIM=3*max(1500,min(60000,B))
-            mv=go(bd,sd,q,ply,ms)
-            used+=nodes
-        s="".join(nm(j) for j in mv)
-        L=a["legal_moves"]
-        if s not in L:
-            s=L[0]
-        a=post("/move",{"game":a["game"],"move":s})
+ g=Q('/game',{})
+ if g['status']=='done':break
+ if g['status']!='your_move':continue
+ t=g['position'].split();b=list(t[0]);s='bw'.index(t[1]);q=int(t[2]);n=nodes
+ try:
+  m=''.join(S(j) for j in B(b,s,q,g['game'],g['plies'],13000000,u))
+  if m not in g['legal_moves']:raise E
+ except Exception:m=g['legal_moves'][0]
+ u+=nodes-n
+ Q('/move',{'game':g['game'],'move':m})
