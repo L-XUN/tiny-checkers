@@ -110,8 +110,8 @@ def B(b,s,q,gi,pl,NT,u):
  global LIM
  mv=M(b,s)
  if len(mv)<2:return mv[0]
- lm=max(1500,min(60000,(NT-u)//max(6,22*(24-gi)-pl//2)))
- LIM=nodes+3*lm;bm=mv[0]
+ lm=max(1200,min(45000,(NT-u)//max(8,24*(24-gi)+60-pl//2)))
+ LIM=nodes+2*lm;bm=mv[0]
  for d in range(1,30):
   try:bm=RT(b,s,d,q)
   except E:break
@@ -127,7 +127,7 @@ while 1:
  if g['status']!='your_move':continue
  t=g['position'].split();b=list(t[0]);s='bw'.index(t[1]);q=int(t[2]);n=nodes
  try:
-  m=''.join(S(j) for j in B(b,s,q,g['game'],g['plies'],14000000,u))
+  m=''.join(S(j) for j in B(b,s,q,g['game'],g['plies'],13000000,u))
   if m not in g['legal_moves']:raise E
  except Exception:m=g['legal_moves'][0]
  u+=nodes-n
